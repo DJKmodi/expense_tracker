@@ -108,3 +108,62 @@ class ExpenseTrackerTests(TestCase):
         self.assertTrue(len(mail.outbox) >= 1)
         self.assertIn("Welcome to Expenza", mail.outbox[0].subject)
 
+    def test_cross_user_expense_access_is_denied(self):
+        other = User.objects.create_user(username='otheruser', password='password123')
+        expense = Expense.objects.create(
+            user=other,
+            title='Private expense',
+            amount=50,
+            date=timezone.now().date(),
+            category=self.category,
+        )
+        self.client.login(username='testuser', password='password123')
+
+        self.assertEqual(self.client.get(reverse('expense_detail', args=[expense.id])).status_code, 404)
+        self.assertEqual(self.client.get(reverse('expense_edit', args=[expense.id])).status_code, 404)
+        self.assertEqual(self.client.post(reverse('expense_delete', args=[expense.id])).status_code, 404)
+        self.assertNotContains(self.client.get(reverse('expenses')), 'Private expense')
+
+    def test_staff_routes_require_staff_user(self):
+        self.client.login(username='testuser', password='password123')
+        self.assertNotEqual(self.client.get(reverse('admin_dashboard')).status_code, 200)
+
+    def test_chart_api_requires_authentication(self):
+        response = self.client.get(reverse('chart_data_api'))
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.json()['error'], 'Authentication required.')
+
+    def test_income_list_is_paginated_and_user_scoped(self):
+        other = User.objects.create_user(username='seconduser', password='password123')
+        for index in range(30):
+            Income.objects.create(
+                user=self.user,
+                source=f'Salary {index}',
+                amount=100 + index,
+                date=timezone.now().date(),
+            )
+        Income.objects.create(
+            user=other,
+            source='Other income',
+            amount=999,
+            date=timezone.now().date(),
+        )
+        self.client.login(username='testuser', password='password123')
+
+        response = self.client.get(reverse('incomes'))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.context['incomes']), 25)
+        self.assertNotContains(response, 'Other income')
+
+    def test_amount_must_be_positive(self):
+        self.client.login(username='testuser', password='password123')
+        response = self.client.post(reverse('expense_add'), {
+            'title': 'Invalid',
+            'amount': '-1.00',
+            'date': timezone.now().date().strftime('%Y-%m-%d'),
+            'category': self.category.id,
+            'description': '',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Expense.objects.filter(title='Invalid').exists())
+

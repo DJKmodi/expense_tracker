@@ -1,6 +1,8 @@
 from django import forms
 from django.contrib.auth.models import User
 from django.contrib.auth.forms import UserCreationForm
+from django.core.validators import MinValueValidator, RegexValidator
+from decimal import Decimal
 from .models import Expense, Income, Category
 
 class RegisterForm(UserCreationForm):
@@ -19,6 +21,13 @@ class RegisterForm(UserCreationForm):
                 self.fields[field].widget.attrs.update({'class': 'form-control'})
 
 class ExpenseForm(forms.ModelForm):
+    amount = forms.DecimalField(
+        min_value=Decimal('0.01'),
+        max_digits=12,
+        decimal_places=2,
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'placeholder': 'Amount', 'step': '0.01', 'min': '0.01'}),
+    )
+
     class Meta:
         model = Expense
         fields = ['title', 'amount', 'date', 'category', 'description']
@@ -31,6 +40,13 @@ class ExpenseForm(forms.ModelForm):
         }
 
 class IncomeForm(forms.ModelForm):
+    amount = forms.DecimalField(
+        min_value=Decimal('0.01'),
+        max_digits=12,
+        decimal_places=2,
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'placeholder': 'Amount', 'step': '0.01', 'min': '0.01'}),
+    )
+
     class Meta:
         model = Income
         fields = ['source', 'amount', 'date', 'description']
@@ -42,6 +58,12 @@ class IncomeForm(forms.ModelForm):
         }
 
 class CategoryForm(forms.ModelForm):
+    icon = forms.CharField(
+        required=False,
+        validators=[RegexValidator(r'^fa[srbld]? fa-[a-z0-9-]+$', 'Enter a supported FontAwesome icon class.')],
+        widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'FontAwesome class (e.g. fas fa-utensils)'}),
+    )
+
     class Meta:
         model = Category
         fields = ['name', 'icon']

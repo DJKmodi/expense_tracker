@@ -96,6 +96,11 @@
             <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--glass-border); padding: 10px 16px; border-radius: var(--radius-md); display: flex; align-items: center; gap: 10px;">
                 <i class="{{ cat.icon|default:'fas fa-tag' }}" style="color: var(--accent-info); font-size: 1.2rem;"></i>
                 <span style="font-weight: 600;">{{ cat.name }}</span>
+                <a href="{% url 'admin_category_edit' cat.id %}" title="Edit category" style="color: var(--text-muted);"><i class="fas fa-edit"></i></a>
+                <form method="post" action="{% url 'admin_category_delete' cat.id %}" onsubmit="return confirm('Delete this category?');">
+                    {% csrf_token %}
+                    <button type="submit" class="icon-button" title="Delete category"><i class="fas fa-trash"></i></button>
+                </form>
             </div>
             {% endfor %}
         </div>

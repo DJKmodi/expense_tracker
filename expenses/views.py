@@ -4,8 +4,10 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm
 from django.contrib import messages
 from django.db.models import Sum, Max, Q
+from django.core.paginator import Paginator
 from django.utils import timezone
-from django.http import JsonResponse
+from django.http import JsonResponse, HttpResponseBadRequest
+from django.views.decorators.http import require_http_methods
 import datetime
 
 from .models import Expense, Income, Category
@@ -160,9 +162,12 @@ def expense_list_view(request):
         expenses = expenses.filter(date__gte=start_date)
     if end_date:
         expenses = expenses.filter(date__lte=end_date)
+    paginator = Paginator(expenses, 25)
+    expenses = paginator.get_page(request.GET.get('page'))
 
     context = {
         'expenses': expenses,
+        'page_obj': expenses,
         'categories': categories,
         'q': q,
         'selected_category': category_id,
@@ -214,6 +219,31 @@ def expense_delete_view(request, pk):
 def expense_detail_view(request, pk):
     expense = get_object_or_404(Expense, pk=pk, user=request.user)
     return render(request, 'expense_detail.html', {'expense': expense})
+
+@login_required
+def income_list_view(request):
+    incomes = Income.objects.filter(user=request.user)
+    q = request.GET.get('q', '').strip()
+    period = request.GET.get('period', '')
+    if q:
+        incomes = incomes.filter(Q(source__icontains=q) | Q(description__icontains=q))
+
+    today = timezone.now().date()
+    if period == 'today':
+        incomes = incomes.filter(date=today)
+    elif period == 'this_month':
+        incomes = incomes.filter(date__year=today.year, date__month=today.month)
+    elif period == 'this_year':
+        incomes = incomes.filter(date__year=today.year)
+
+    paginator = Paginator(incomes, 25)
+    page_obj = paginator.get_page(request.GET.get('page'))
+    return render(request, 'incomes.html', {
+        'incomes': page_obj,
+        'page_obj': page_obj,
+        'q': q,
+        'selected_period': period,
+    })
 
 @login_required
 def income_add_view(request):
@@ -296,8 +326,10 @@ def reports_view(request):
     }
     return render(request, 'reports.html', context)
 
-@login_required
+@require_http_methods(["GET"])
 def chart_data_api(request):
+    if not request.user.is_authenticated:
+        return JsonResponse({'error': 'Authentication required.'}, status=401)
     user_expenses = Expense.objects.filter(user=request.user)
     user_incomes = Income.objects.filter(user=request.user)
 
@@ -482,7 +514,7 @@ def generate_pdf_report(user, year=None, month=None):
 
     cell_style = ParagraphStyle('CellText', parent=styles['Normal'], fontSize=8, leading=10)
 
-    for tx in all_txs[:50]:
+    for tx in all_txs:
         cat_str = getattr(tx, 'category', None)
         cat_name = cat_str.name if cat_str else '-'
         title_str = getattr(tx, 'title', getattr(tx, 'source', ''))
@@ -523,7 +555,9 @@ def download_report_pdf_view(request):
     try:
         year = int(year)
         month = int(month)
-    except ValueError:
+        if not 1 <= month <= 12 or not 1900 <= year <= 2100:
+            raise ValueError
+    except (TypeError, ValueError):
         year = today.year
         month = today.month
 
@@ -542,9 +576,12 @@ def admin_dashboard_view(request):
     total_expenses = Expense.objects.aggregate(Sum('amount'))['amount__sum'] or 0
     total_incomes = Income.objects.aggregate(Sum('amount'))['amount__sum'] or 0
 
-    users_list = User.objects.all().order_by('-date_joined')
-    categories_list = Category.objects.all()
-    all_expenses = Expense.objects.select_related('user', 'category').all()[:25]
+    users_list = Paginator(User.objects.all().order_by('-date_joined'), 25).get_page(request.GET.get('users_page'))
+    categories_list = Paginator(Category.objects.all(), 25).get_page(request.GET.get('categories_page'))
+    all_expenses = Paginator(
+        Expense.objects.select_related('user', 'category').all(),
+        25,
+    ).get_page(request.GET.get('expenses_page'))
     category_form = CategoryForm()
 
     context = {
@@ -568,6 +605,28 @@ def admin_category_add_view(request):
             messages.success(request, f"Category '{cat.name}' added successfully!")
         else:
             messages.error(request, "Failed to add category. Please check inputs.")
+    return redirect('admin_dashboard')
+
+@user_passes_test(lambda u: u.is_staff)
+def admin_category_edit_view(request, pk):
+    category = get_object_or_404(Category, pk=pk)
+    if request.method == 'POST':
+        form = CategoryForm(request.POST, instance=category)
+        if form.is_valid():
+            form.save()
+            messages.success(request, f"Category '{category.name}' updated successfully!")
+            return redirect('admin_dashboard')
+    else:
+        form = CategoryForm(instance=category)
+    return render(request, 'category_form.html', {'form': form, 'category': category})
+
+@require_http_methods(["POST"])
+@user_passes_test(lambda u: u.is_staff)
+def admin_category_delete_view(request, pk):
+    category = get_object_or_404(Category, pk=pk)
+    category_name = category.name
+    category.delete()
+    messages.success(request, f"Category '{category_name}' deleted successfully!")
     return redirect('admin_dashboard')
 
 

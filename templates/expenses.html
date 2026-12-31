@@ -119,4 +119,16 @@
         </table>
     </div>
 </div>
+
+{% if page_obj.paginator.num_pages > 1 %}
+<nav class="pagination" aria-label="Expense pages">
+    {% if page_obj.has_previous %}
+        <a class="btn btn-secondary btn-sm" href="?page={{ page_obj.previous_page_number }}&q={{ q }}&category={{ selected_category }}&period={{ selected_period }}&min_amount={{ min_amount }}&max_amount={{ max_amount }}&start_date={{ start_date }}&end_date={{ end_date }}">Previous</a>
+    {% endif %}
+    <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+    {% if page_obj.has_next %}
+        <a class="btn btn-secondary btn-sm" href="?page={{ page_obj.next_page_number }}&q={{ q }}&category={{ selected_category }}&period={{ selected_period }}&min_amount={{ min_amount }}&max_amount={{ max_amount }}&start_date={{ start_date }}&end_date={{ end_date }}">Next</a>
+    {% endif %}
+</nav>
+{% endif %}
 {% endblock %}

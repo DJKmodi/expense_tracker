@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+
+{% block title %}Incomes - Expense Tracker{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Manage Incomes</h1>
+        <p style="color: var(--text-muted); font-size: 0.95rem;">Search and view all recorded income</p>
+    </div>
+    <a href="{% url 'income_add' %}" class="btn btn-success">
+        <i class="fas fa-plus"></i> Add Income
+    </a>
+</div>
+
+<form method="get" action="{% url 'incomes' %}" class="filter-bar">
+    <div style="flex: 1; min-width: 200px;">
+        <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Search by source or keyword...">
+    </div>
+    <select name="period" class="form-control">
+        <option value="">All Time</option>
+        <option value="today" {% if selected_period == 'today' %}selected{% endif %}>Today</option>
+        <option value="this_month" {% if selected_period == 'this_month' %}selected{% endif %}>This Month</option>
+        <option value="this_year" {% if selected_period == 'this_year' %}selected{% endif %}>This Year</option>
+    </select>
+    <button type="submit" class="btn btn-primary btn-sm">Apply</button>
+    <a href="{% url 'incomes' %}" class="btn btn-secondary btn-sm">Reset</a>
+</form>
+
+<div class="glass-card">
+    <div class="table-container">
+        <table class="custom-table">
+            <thead>
+                <tr><th>Source</th><th>Date</th><th>Amount</th><th>Description</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+                {% for income in incomes %}
+                <tr>
+                    <td style="font-weight: 600;">{{ income.source }}</td>
+                    <td style="color: var(--text-muted);">{{ income.date|date:"M d, Y" }}</td>
+                    <td style="font-weight: 700; color: var(--accent-success);">₹{{ income.amount|floatformat:2 }}</td>
+                    <td style="color: var(--text-muted);">{{ income.description|default:"-"|truncatechars:40 }}</td>
+                    <td>
+                        <a href="{% url 'income_edit' income.id %}" style="color: var(--text-muted); margin-right: 12px;" title="Edit"><i class="fas fa-edit"></i></a>
+                        <a href="{% url 'income_delete' income.id %}" style="color: var(--accent-danger);" title="Delete"><i class="fas fa-trash"></i></a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 2.5rem;">No income found.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if page_obj.paginator.num_pages > 1 %}
+<nav class="pagination" aria-label="Income pages">
+    {% if page_obj.has_previous %}<a class="btn btn-secondary btn-sm" href="?page={{ page_obj.previous_page_number }}&q={{ q }}&period={{ selected_period }}">Previous</a>{% endif %}
+    <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+    {% if page_obj.has_next %}<a class="btn btn-secondary btn-sm" href="?page={{ page_obj.next_page_number }}&q={{ q }}&period={{ selected_period }}">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}
+

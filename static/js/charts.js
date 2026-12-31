@@ -7,7 +7,12 @@ document.addEventListener('DOMContentLoaded', () => {
   if (!pieCanvas && !barCanvas && !lineCanvas) return;
 
   fetch('/api/chart-data/')
-    .then(response => response.json())
+    .then(response => {
+      if (!response.ok) {
+        throw new Error(`Chart request failed with status ${response.status}`);
+      }
+      return response.json();
+    })
     .then(data => {
       // Color Palettes
       const pieColors = [

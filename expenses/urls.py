@@ -15,6 +15,7 @@ urlpatterns = [
     path('expenses/<int:pk>/delete/', views.expense_delete_view, name='expense_delete'),
     
     path('incomes/add/', views.income_add_view, name='income_add'),
+    path('incomes/', views.income_list_view, name='incomes'),
     path('incomes/<int:pk>/edit/', views.income_edit_view, name='income_edit'),
     path('incomes/<int:pk>/delete/', views.income_delete_view, name='income_delete'),
     
@@ -23,6 +24,8 @@ urlpatterns = [
     path('api/chart-data/', views.chart_data_api, name='chart_data_api'),
     path('admin-panel/', views.admin_dashboard_view, name='admin_dashboard'),
     path('admin-panel/category/add/', views.admin_category_add_view, name='admin_category_add'),
+    path('admin-panel/category/<int:pk>/edit/', views.admin_category_edit_view, name='admin_category_edit'),
+    path('admin-panel/category/<int:pk>/delete/', views.admin_category_delete_view, name='admin_category_delete'),
 ]
 
 

@@ -460,6 +460,29 @@ select.form-control option {
   max-width: 200px;
 }
 
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin-top: 1.25rem;
+  color: var(--text-muted);
+}
+
+.icon-button {
+  border: 0;
+  background: transparent;
+  color: var(--accent-danger);
+  cursor: pointer;
+  padding: 0;
+}
+
+.field-error {
+  color: var(--accent-danger);
+  font-size: 0.8rem;
+  margin-top: 4px;
+}
+
 @media (max-width: 768px) {
   .sidebar {
     display: none;
@@ -467,6 +490,19 @@ select.form-control option {
   .main-content {
     margin-left: 0;
     padding: 1.25rem;
+  }
+  .page-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .filter-bar .form-control {
+    max-width: none;
+  }
+  .filter-bar > div,
+  .filter-bar input,
+  .filter-bar select {
+    width: 100%;
   }
 }
 
