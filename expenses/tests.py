@@ -1,4 +1,9 @@
+import re
+from urllib.parse import urlsplit
+
 from django.test import TestCase, Client
+from django.test.utils import override_settings
+from django.core import mail
 from django.contrib.auth.models import User
 from django.urls import reverse
 from django.utils import timezone
@@ -166,4 +171,61 @@ class ExpenseTrackerTests(TestCase):
         })
         self.assertEqual(response.status_code, 200)
         self.assertFalse(Expense.objects.filter(title='Invalid').exists())
+
+    def test_password_reset_email_completes_password_change(self):
+        self.user.email = 'testuser@example.com'
+        self.user.save(update_fields=['email'])
+
+        with override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend'):
+            response = self.client.post(reverse('account_reset_password'), {
+                'email': self.user.email,
+            })
+            self.assertRedirects(response, reverse('account_reset_password_done'))
+            self.assertEqual(len(mail.outbox), 1)
+
+            reset_url = re.search(r'https?://\S+', mail.outbox[0].body).group(0)
+            reset_path = urlsplit(reset_url).path
+            reset_response = self.client.get(reset_path, follow=True)
+            self.assertEqual(reset_response.status_code, 200)
+            self.assertContains(reset_response, 'Choose a New Password')
+            action_url = reset_response.context['action_url']
+
+            change_response = self.client.post(urlsplit(action_url).path, {
+                'password1': 'NewStrongPass123!',
+                'password2': 'NewStrongPass123!',
+            }, follow=True)
+
+        self.assertEqual(change_response.status_code, 200)
+        self.assertTrue(self.client.login(username='testuser', password='NewStrongPass123!'))
+
+    @override_settings(
+        GOOGLE_OAUTH_CONFIGURED=True,
+        SOCIALACCOUNT_PROVIDERS={
+            'google': {
+                'APP': {
+                    'client_id': 'test-client.apps.googleusercontent.com',
+                    'secret': 'test-client-secret',
+                },
+                'SCOPE': ['openid', 'profile', 'email'],
+            },
+        },
+    )
+    def test_google_login_starts_oauth_and_github_is_removed(self):
+        login_page = self.client.get(reverse('login'))
+        register_page = self.client.get(reverse('register'))
+
+        self.assertContains(login_page, 'Continue with Google')
+        self.assertContains(register_page, 'Sign up with Google')
+        self.assertNotContains(login_page, 'GitHub')
+        self.assertNotContains(register_page, 'GitHub')
+
+        oauth_response = self.client.get(reverse('google_login'))
+        self.assertEqual(oauth_response.status_code, 302)
+        self.assertIn('accounts.google.com', oauth_response['Location'])
+
+    def test_google_signin_is_hidden_without_credentials(self):
+        login_page = self.client.get(reverse('login'))
+
+        self.assertContains(login_page, 'Google sign-in is unavailable')
+        self.assertNotContains(login_page, 'href="/accounts/google/login/"')
 

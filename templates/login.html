@@ -15,12 +15,13 @@
 
 <!-- Social Auth Options -->
 <div class="social-auth-group">
+    {% if google_oauth_configured %}
     <a href="{% provider_login_url 'google' %}" class="btn-social btn-google">
         <i class="fab fa-google" style="color: #ea4335;"></i> Continue with Google
     </a>
-    <a href="{% provider_login_url 'github' %}" class="btn-social btn-github">
-        <i class="fab fa-github"></i> Continue with GitHub
-    </a>
+    {% else %}
+    <p class="auth-configuration-notice">Google sign-in is unavailable until OAuth credentials are configured.</p>
+    {% endif %}
 </div>
 
 <div class="divider-text">
